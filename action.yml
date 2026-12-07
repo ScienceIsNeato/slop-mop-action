@@ -227,7 +227,22 @@ runs:
         PIPX_BIN_DIR: ${{ steps.cachekey.outputs.pipx_bin }}
         NPM_PREFIX: ${{ steps.cachekey.outputs.npm_prefix }}
       run: |
-        python -m pip install --upgrade pip pipx
+        # pipx is pinned because leaving the bootstrap tool unpinned broke
+        # every consumer of this action at once. 1.19.3 (2026-12-06) added an
+        # ownership-and-mode check on every path component of an installed
+        # venv's interpreter, and GitHub's runners keep their Pythons under
+        # /opt/hostedtoolcache, which fails it. `pipx install` still
+        # succeeded and `pipx inject` did not, so the venv came up with none
+        # of the gate tools and the run died with exit 1.
+        #
+        # 1.19.2 is the newest release without that check. The check is real
+        # hardening, not a bug — it stops another account swapping the
+        # interpreter out from under an installed tool — and we decline it
+        # only because a hosted runner is single-tenant and destroyed after
+        # the job. The durable fix is to install against an interpreter on a
+        # trusted path instead of the hosted tool cache; do that and this pin
+        # goes away.
+        python -m pip install --upgrade pip "pipx==1.19.2"
         # v2 installs slop-mop CORE; gate tools come from the committed manifest
         # by exact pin (see install-deps.sh), not the broad `[all]` extra.
         if [[ -n "$SLOPMOP_EXTRA" ]]; then
